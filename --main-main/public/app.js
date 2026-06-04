@@ -36,9 +36,9 @@ async function fetchAllData() {
             fetch(`${API_URL}/tickets`)
         ]);
 
-        users = (await uRes.json()).items || [];
-        statuses = (await sRes.json()).items || [];
-        tickets = (await tRes.json()).items || [];
+        users = (await uRes.json()).data || [];
+        statuses = (await sRes.json()).data || [];
+        tickets = (await tRes.json()).data || [];
 
         renderUsersTable();
         renderStatusesTable();

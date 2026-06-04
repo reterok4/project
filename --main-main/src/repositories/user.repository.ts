@@ -25,6 +25,11 @@ class UserRepository {
         const result = await run(`DELETE FROM Users WHERE id = ${Number(id)};`);
         return result.changes > 0;
     }
+    
+    async getByEmail(email: string): Promise<UserResponseDto | undefined> {
+    const row = await get<any>(`SELECT * FROM Users WHERE email = '${escapeSqlString(email)}';`);
+    return row ? this.mapRow(row) : undefined;
+}
 
     private mapRow(row: any): UserResponseDto {
         return { ...row, id: row.id.toString(), createdAt: new Date(row.createdAt) };
