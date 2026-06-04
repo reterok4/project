@@ -16,6 +16,12 @@ class TicketMessageRepository {
         return this.mapRow(row!);
     }
 
+      async delete(id: string): Promise<boolean> {
+        const result = await run(`DELETE FROM TicketMessages WHERE id = ${Number(id)};`);
+        return result.changes > 0;
+    }
+
+
     private mapRow(row: any): TicketMessageResponseDto {
         return {
             ...row,
