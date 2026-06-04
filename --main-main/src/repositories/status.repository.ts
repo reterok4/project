@@ -1,43 +1,28 @@
+import { all, get, run, escapeSqlString } from '../db/dbClient';
 import { StatusResponseDto } from '../dtos/status.dto';
 
 class StatusRepository {
-    private statuses: StatusResponseDto[] = [
-        { id: '1', name: 'Новий', colorCode: '#2196F3' },
-        { id: '2', name: 'В прогресі', colorCode: '#FF9800' },
-        { id: '3', name: 'Вирішений', colorCode: '#4CAF50' },
-        { id: '4', name: 'Закритий', colorCode: '#9E9E9E' }
-    ];
-
-    getAll(): StatusResponseDto[] {
-        return this.statuses;
+    async getAll(): Promise<StatusResponseDto[]> {
+        const rows = await all<any>("SELECT * FROM Statuses;");
+        return rows.map(r => ({ ...r, id: r.id.toString() }));
     }
 
-    getById(id: string): StatusResponseDto | undefined {
-        return this.statuses.find(s => s.id === id);
+    async getById(id: string): Promise<StatusResponseDto | undefined> {
+        const row = await get<any>(`SELECT * FROM Statuses WHERE id = ${Number(id)};`);
+        return row ? { ...row, id: row.id.toString() } : undefined;
     }
 
-    getByName(name: string): StatusResponseDto | undefined {
-        return this.statuses.find(s => s.name.toLowerCase() === name.toLowerCase());
+    async create(data: Omit<StatusResponseDto, 'id'>): Promise<StatusResponseDto> {
+        const result = await run(`
+            INSERT INTO Statuses (name, colorCode)
+            VALUES ('${escapeSqlString(data.name)}', '${escapeSqlString(data.colorCode)}');
+        `);
+        return (await this.getById(result.lastID.toString()))!;
     }
 
-    create(status: StatusResponseDto): StatusResponseDto {
-        this.statuses.push(status);
-        return status;
-    }
-
-    update(id: string, data: Partial<StatusResponseDto>): StatusResponseDto | null {
-        const index = this.statuses.findIndex(s => s.id === id);
-        if (index === -1) return null;
-        this.statuses[index] = { ...this.statuses[index], ...data };
-        return this.statuses[index];
-    }
-
-    delete(id: string): boolean {
-        const index = this.statuses.findIndex(s => s.id === id);
-        if (index === -1) return false;
-        this.statuses.splice(index, 1);
-        return true;
+    async delete(id: string): Promise<boolean> {
+        const result = await run(`DELETE FROM Statuses WHERE id = ${Number(id)};`);
+        return result.changes > 0;
     }
 }
-
 export default new StatusRepository();

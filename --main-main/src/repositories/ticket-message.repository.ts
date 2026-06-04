@@ -1,42 +1,30 @@
+import { all, run, escapeSqlString, get } from '../db/dbClient';
 import { TicketMessageResponseDto } from '../dtos/ticket-message.dto';
 
 class TicketMessageRepository {
-    private messages: TicketMessageResponseDto[] = [];
-
-    getAllByTicketId(ticketId: string): TicketMessageResponseDto[] {
-        
-        return this.messages
-            .filter(m => m.ticketId === ticketId)
-            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    async getAllByTicketId(ticketId: string): Promise<TicketMessageResponseDto[]> {
+        const rows = await all<any>(`SELECT * FROM TicketMessages WHERE ticketId = ${Number(ticketId)} ORDER BY createdAt ASC;`);
+        return rows.map(this.mapRow);
     }
 
-    getById(id: string): TicketMessageResponseDto | undefined {
-        return this.messages.find(m => m.id === id);
+    async create(data: Omit<TicketMessageResponseDto, 'id' | 'updatedAt'>): Promise<TicketMessageResponseDto> {
+        const result = await run(`
+            INSERT INTO TicketMessages (ticketId, authorId, text, createdAt)
+            VALUES (${Number(data.ticketId)}, ${Number(data.authorId)}, '${escapeSqlString(data.text)}', '${data.createdAt.toISOString()}');
+        `);
+        const row = await get<any>(`SELECT * FROM TicketMessages WHERE id = ${result.lastID};`);
+        return this.mapRow(row!);
     }
 
-    create(message: TicketMessageResponseDto): TicketMessageResponseDto {
-        this.messages.push(message);
-        return message;
-    }
-
-    update(id: string, text: string): TicketMessageResponseDto | null {
-        const index = this.messages.findIndex(m => m.id === id);
-        if (index === -1) return null;
-        
-        this.messages[index] = { 
-            ...this.messages[index], 
-            text, 
-            updatedAt: new Date() 
+    private mapRow(row: any): TicketMessageResponseDto {
+        return {
+            ...row,
+            id: row.id.toString(),
+            ticketId: row.ticketId.toString(),
+            authorId: row.authorId.toString(),
+            createdAt: new Date(row.createdAt),
+            updatedAt: row.updatedAt ? new Date(row.updatedAt) : undefined
         };
-        return this.messages[index];
-    }
-
-    delete(id: string): boolean {
-        const index = this.messages.findIndex(m => m.id === id);
-        if (index === -1) return false;
-        this.messages.splice(index, 1);
-        return true;
     }
 }
-
 export default new TicketMessageRepository();

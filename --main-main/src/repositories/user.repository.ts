@@ -1,38 +1,33 @@
+import { all, get, run, escapeSqlString } from '../db/dbClient';
 import { UserResponseDto } from '../dtos/user.dto';
 
 class UserRepository {
-    private users: UserResponseDto[] = [];
-
-    getAll(): UserResponseDto[] {
-        return this.users;
+    async getAll(): Promise<UserResponseDto[]> {
+        const rows = await all<any>("SELECT * FROM Users ORDER BY id DESC;");
+        return rows.map(this.mapRow);
     }
 
-    getById(id: string): UserResponseDto | undefined {
-        return this.users.find(u => u.id === id);
+    async getById(id: string): Promise<UserResponseDto | undefined> {
+        const row = await get<any>(`SELECT * FROM Users WHERE id = ${Number(id)};`);
+        return row ? this.mapRow(row) : undefined;
     }
 
-    getByEmail(email: string): UserResponseDto | undefined {
-        return this.users.find(u => u.email === email);
+    async create(data: Omit<UserResponseDto, 'id'>): Promise<UserResponseDto> {
+        const { name, email, role, createdAt } = data;
+        const result = await run(`
+            INSERT INTO Users (name, email, role, createdAt)
+            VALUES ('${escapeSqlString(name)}', '${escapeSqlString(email)}', '${escapeSqlString(role)}', '${escapeSqlString(createdAt.toISOString())}');
+        `);
+        return (await this.getById(result.lastID.toString()))!;
     }
 
-    create(user: UserResponseDto): UserResponseDto {
-        this.users.push(user);
-        return user;
+    async delete(id: string): Promise<boolean> {
+        const result = await run(`DELETE FROM Users WHERE id = ${Number(id)};`);
+        return result.changes > 0;
     }
 
-    update(id: string, data: Partial<UserResponseDto>): UserResponseDto | null {
-        const index = this.users.findIndex(u => u.id === id);
-        if (index === -1) return null;
-        this.users[index] = { ...this.users[index], ...data };
-        return this.users[index];
-    }
-
-    delete(id: string): boolean {
-        const index = this.users.findIndex(u => u.id === id);
-        if (index === -1) return false;
-        this.users.splice(index, 1);
-        return true;
+    private mapRow(row: any): UserResponseDto {
+        return { ...row, id: row.id.toString(), createdAt: new Date(row.createdAt) };
     }
 }
-
 export default new UserRepository();
